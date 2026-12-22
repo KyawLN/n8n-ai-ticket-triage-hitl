@@ -1,0 +1,238 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Customer Support Ticket",
+        "formDescription": "Submit a support request for AI triage",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Customer Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Customer Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Ticket Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3efbbc31-6c42-4f2c-98cc-d950e9d9a604",
+      "name": "On form submission",
+      "webhookId": "d83338fb-f3af-4932-a23d-2618a40285a8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Customer Support Triage Agent. Read the ticket below, classify the urgency (Low, Medium, High), and draft a polite, concise reply.\n\nCustomer: {{ $json['Customer Name'] }}\nMessage: {{ $json['Ticket Message'] }}\n\nReturn plain text in this exact format:\nURGENCY: [Low / Medium / High]\nDRAFT REPLY:\n[Your drafted email reply]",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "2aec0aaf-7fac-41b7-ac44-38c72712405b",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        224
+      ],
+      "id": "cd0a65f4-e609-40cf-8345-e17c74194a61",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "zkLL18O60S2AYf3j",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "vmoremm1@gmail.com",
+        "subject": "=[Approval Needed] AI Draft for {{ $('On form submission').item.json['Customer Name'] }}",
+        "message": "=Please review the AI-generated triage and draft reply below:\n\n{{ $json.text }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        576,
+        0
+      ],
+      "id": "fc808388-c75b-467e-8c37-efebaf11633b",
+      "name": "Send message and wait for response",
+      "webhookId": "81ec9b80-9ac8-42d8-bbcc-298068e7a007",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Rfx93ELygSyyROjg",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eb3ff3be-a0b2-49a4-8d53-d528d1c82cb5",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        0
+      ],
+      "id": "78f29f4f-cfc0-4310-bf8d-770a02440683",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json['Customer Email'] }}",
+        "subject": "=Re: Your Support Request",
+        "message": "={{ $('Basic LLM Chain').item.json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        1024,
+        -96
+      ],
+      "id": "bca04ea3-d254-443a-be39-fa79bf918e44",
+      "name": "Send a message",
+      "webhookId": "2cba2273-61f9-4a62-a596-f2a98a0cd45d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Rfx93ELygSyyROjg",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        96
+      ],
+      "id": "dcd03480-1336-4447-9aea-e3e29bd5011b",
+      "name": "Escalated to Human Agent"
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalated to Human Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a414534cc230751f6a6ee9b50031595abba51de538cd3f11bfa92bb44d0d6beb"
+  }
+}
