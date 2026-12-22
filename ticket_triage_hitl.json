@@ -71,7 +71,7 @@
     {
       "parameters": {
         "operation": "sendAndWait",
-        "sendTo": "vmoremm1@gmail.com",
+        "sendTo": "manager@example.com",
         "subject": "=[Approval Needed] AI Draft for {{ $('On form submission').item.json['Customer Name'] }}",
         "message": "=Please review the AI-generated triage and draft reply below:\n\n{{ $json.text }}",
         "approvalOptions": {
